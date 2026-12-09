@@ -1,4 +1,4 @@
-# BirdWatch optimiser: private demo dashboard
+# BirdWatch optimiser: private dashboard With Authentication System
 
 Streamlit app with a deck.gl (JavaScript) map showing the BirdWatch optimisation
 results for Flanders: the **budget scenario** (Arnoud's 7 MILP runs) and the
