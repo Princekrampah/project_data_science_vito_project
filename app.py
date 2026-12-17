@@ -125,12 +125,26 @@ def euro(v):
     return f"€{v/1e6:,.1f}M" if v >= 1e6 else f"€{v/1e3:,.0f}K"
 
 
+def plan_name(b):
+    """Budget as shown on the sliders: the SBP-cost budget says so."""
+    return f"{euro(b)} · same money as SBP" if b == SAME else euro(b)
+
+
 cells, sols, meta = load()
 SPECIES, COMMON, TREATMENTS = meta["species"], meta["common_names"], meta["treatments"]
 SUMMARY = {b["budget"]: b for b in meta["budgets"]}
 BASE = SUMMARY[0]
 BUDGET_OPTS = [b for b in SUMMARY if b > 0]
 HAS_SBP = -1 in SUMMARY  # SBP min-cost plan, stored under budget key -1 by prep.py
+# The budget run with the same money as the SBP plan (prep.py marks it; None if there is none).
+SAME = meta.get("same_money_budget") if HAS_SBP else None
+# Budgets above this are not realistic for Flanders; shown only to see the trend.
+REALISTIC_UP_TO = 25_000_000
+NOT_REALISTIC = ("Budgets above €25M are not realistic for Flanders. They are shown only to "
+                 "see the trend: more money keeps adding habitat, but less and less per euro.")
+CHECKS = pd.DataFrame(meta.get("checks", []), columns=["check", "status", "detail"])
+N_FAIL = int((CHECKS.status == "FAIL").sum())
+N_WARN = int((CHECKS.status == "WARN").sum())
 SHORT = {s: n.replace("European ", "").replace("Eurasian ", "").replace("Common ", "")
          .replace("Northern ", "").capitalize() for s, n in COMMON.items()}
 
@@ -151,6 +165,10 @@ st.markdown(
 )
 st.caption("🔒 Private demo · data: VITO / BirdWatch consortium · "
            "MILP results, team BirdWatch – UHasselt × Ecolibrium")
+if N_FAIL:
+    st.error(f"**{N_FAIL} data check{'s' if N_FAIL > 1 else ''} failed:** some result files "
+             "disagree with each other, so numbers below may be wrong. "
+             "See the **Data & checks** tab.", icon="🚨")
 
 SCEN_BUDGET = "Budget scenario: most habitat for a fixed budget (all Flanders, 8 birds)"
 SCEN_SBP = "SBP scenario: reach every zone target at minimum cost (SBP zones, 4 birds)"
@@ -158,18 +176,34 @@ scenario = st.radio("Scenario", [SCEN_BUDGET, SCEN_SBP] if HAS_SBP else [SCEN_BU
                     horizontal=True)
 is_sbp = scenario == SCEN_SBP
 
-# Filters in one row above the content
-f1, f2, f3 = st.columns([2.2, 1.4, 1.4])
-budget = f1.select_slider("Budget", options=BUDGET_OPTS, value=10_000_000,
-                          format_func=euro,
-                          help=("In the SBP scenario, this picks which budget plan the SBP "
-                                "plan is compared with in the 'SBP targets & checks' tab."
-                                if is_sbp else None))
-species = f2.selectbox("Bird species", SPECIES, index=5,
-                       format_func=lambda s: COMMON[s])
-area = f3.selectbox("Area", ["All Flanders", "All SBP zones", "Godwit SBP zones (1–9)",
-                             "Turtle dove SBP zone", "Arable birds SBP zone"],
-                    index=1 if is_sbp else 0)
+# Each control sits where it has an effect: the Budget slider at the top only in the budget
+# scenario (in the SBP scenario a comparison slider appears in the SBP tab instead), and Bird
+# species / Area inside the Map tab, the only tab they change. Both budget sliders share one
+# remembered value, so switching scenario keeps the chosen budget.
+if st.session_state.get("budget_sel") not in BUDGET_OPTS:   # first visit, or other budgets
+    st.session_state.budget_sel = (10_000_000 if 10_000_000 in BUDGET_OPTS
+                                   else BUDGET_OPTS[len(BUDGET_OPTS) // 2])
+
+
+def budget_slider(where, label, key, help=None):
+    """Budget picker that keeps its value when it is hidden and shown again."""
+    if SAME and help is None:
+        help = (f"{euro(SAME)} · same money as SBP: this budget run got exactly what the SBP "
+                f"plan costs (€{SUMMARY[-1]['spent']:,.0f} in subsidies), so the two plans can be "
+                "compared at the same cost (SBP tab).")
+    return where.select_slider(
+        label, options=BUDGET_OPTS, value=st.session_state.budget_sel, format_func=plan_name,
+        key=key, help=help,
+        on_change=lambda: st.session_state.update(budget_sel=st.session_state[key]))
+
+
+if is_sbp:
+    budget = st.session_state.budget_sel    # only for the comparison in the SBP tab
+else:
+    f1, _ = st.columns([2.2, 2.8])
+    budget = budget_slider(f1, "Budget", "budget_top")
+    if budget > REALISTIC_UP_TO:
+        f1.caption("⚠️ " + NOT_REALISTIC)
 
 plan = -1 if is_sbp else budget            # key into SUMMARY / solutions
 PLAN = "the SBP plan" if is_sbp else f"the {euro(budget)} plan"
@@ -202,11 +236,33 @@ if is_sbp:
 # Number axes: Streamlit's chart theme forces SI/exponent labels, so format explicitly.
 THOUSANDS = "format(datum.value, ',')"
 
-tab_map, tab_curve, tab_sp, tab_tr, tab_sbp = st.tabs(
-    ["🗺️ Map", "📈 Budget vs. habitat", "🐦 Species", "🌾 Measures", "🎯 SBP targets & checks"])
+tab_map, tab_curve, tab_sp, tab_tr, tab_sbp, tab_data = st.tabs(
+    ["🗺️ Map", "📈 Budget vs. habitat", "🐦 Species", "🌾 Measures", "🎯 SBP targets & checks",
+     "🧾 Data & checks"])
 
 # ---------------------------------------------------------------------------- map
 with tab_map:
+    v1, v2, v3 = st.columns([2.6, 1.2, 1.2])
+    view_mode = v1.radio(
+        "Show", ["Where the measures go", "Habitat gained or lost", "Habitat suitability today"],
+        horizontal=True)
+    # The measures view covers all birds, so it shows "All birds" instead of one species;
+    # the chosen bird is remembered for when a habitat view is opened again.
+    if "species_sel" not in st.session_state:
+        st.session_state.species_sel = SPECIES[5]
+    if view_mode.startswith("Where"):
+        v2.selectbox("Bird species", ["All birds"], disabled=True, key="species_all",
+                     help="This view shows the measures for all birds. Pick one bird in the "
+                          "two habitat views.")
+        species = st.session_state.species_sel
+    else:
+        species = v2.selectbox(
+            "Bird species", SPECIES, index=SPECIES.index(st.session_state.species_sel),
+            format_func=lambda s: COMMON[s], key="species_pick",
+            on_change=lambda: st.session_state.update(species_sel=st.session_state.species_pick))
+    area = v3.selectbox("Area", ["All Flanders", "All SBP zones", "Godwit SBP zones (1–9)",
+                                 "Turtle dove SBP zone", "Arable birds SBP zone"],
+                        index=1 if is_sbp else 0)
     st_df = state_for(plan)
     zone_filter = {
         "All Flanders": np.ones(len(st_df), bool),
@@ -216,10 +272,6 @@ with tab_map:
         "Turtle dove SBP zone": st_df.zone_turtledove.to_numpy() > 0,
         "Arable birds SBP zone": st_df.zone_arable.to_numpy() > 0,
     }[area]
-    view_mode = st.radio(
-        "Show", ["Where the measures go", f"Habitat gained for {COMMON[species]}",
-                 f"Habitat suitability today for {COMMON[species]}"],
-        horizontal=True, label_visibility="collapsed")
 
     measures_view = view_mode.startswith("Where")
     # Background = all farmland (1 km blocks, no extra data). In the measures view it
@@ -308,8 +360,9 @@ with tab_curve:
     curve["pct"] = curve.gain / BASE["pairs"]
     base_ch = alt.Chart(curve).encode(
         x=alt.X("budget:Q", scale=alt.Scale(type="log"), title="Budget (€, log scale)",
-                axis=alt.Axis(values=BUDGET_OPTS, labelExpr="datum.value >= 1e6 ? '€' + datum.value/1e6 + 'M' : '€' + datum.value/1e3 + 'K'",
-                              grid=False)),
+                axis=alt.Axis(values=[b for b in BUDGET_OPTS if b != SAME],
+                      labelExpr="datum.value >= 1e6 ? '€' + datum.value/1e6 + 'M' : '€' + datum.value/1e3 + 'K'",
+                      grid=False)),
         y=alt.Y("gain:Q", title="Extra suitable cell × bird pairs",
                 axis=alt.Axis(labelExpr=THOUSANDS, gridColor="#ecebe7")),
         tooltip=[alt.Tooltip("Budget:N"), alt.Tooltip("gain:Q", title="Extra pairs", format=","),
@@ -338,6 +391,16 @@ with tab_curve:
                  + sbp_ch.mark_text(dx=12, dy=-12, align="left", color="#0b0b0b",
                                     fontWeight=600 if is_sbp else 400).encode(
                      text="Budget:N"))
+        if SAME:
+            # Same money, two plans: a dashed line from the SBP diamond up to the budget run.
+            gs = SUMMARY[SAME]["pairs"] - BASE["pairs"]
+            link = pd.DataFrame([{"x": SAME, "y": s["pairs"] - BASE["pairs"], "y2": gs,
+                                  "txt": f"same money: +{gs - (s['pairs'] - BASE['pairs']):,} pairs"}])
+            lc = alt.Chart(link)
+            chart = (lc.mark_rule(strokeDash=[4, 3], color=NEUTRAL).encode(x="x:Q", y="y:Q", y2="y2")
+                     + chart
+                     + lc.mark_text(dx=-8, dy=-14, align="right", color=NEUTRAL, fontSize=11).encode(
+                         x="x:Q", y="y2:Q", text="txt:N"))
     c1, c2 = st.columns([3, 2])
     c1.markdown("**More money buys more habitat, at a falling rate**")
     c1.altair_chart(chart.properties(height=340), width="stretch")
@@ -353,16 +416,25 @@ with tab_curve:
                  alt.Tooltip("per_m:Q", title="Pairs per €1M", format=",.0f")])
     c2.markdown("**Return on each extra euro**")
     c2.altair_chart(bars.properties(height=340), width="stretch")
-    st.caption("Each blue point is a separate budget-scenario MILP run (intlinprog). The first "
-               "€100K returns ~48,000 extra pairs per €1M; beyond €50M it drops to ~1,900.")
+    st.caption("Each blue point is a separate budget-scenario MILP run. The first "
+               "€100K returns ~48,000 extra pairs per €1M; beyond €50M it drops to ~1,900. "
+               + NOT_REALISTIC)
     if HAS_SBP:
         s = SUMMARY[-1]
         g_sbp = s["pairs"] - BASE["pairs"]
-        g5 = SUMMARY[5_000_000]["pairs"] - BASE["pairs"]
-        st.caption(f"◆ The SBP plan costs {euro(s['spent'])} and adds {g_sbp:,} pairs over the "
-                   f"8 birds, far below the curve (a €5M budget plan adds {g5:,}). It is not "
-                   "trying to maximise habitat: it spends its money where the zone targets "
-                   "require it, mostly for the godwit.")
+        if SAME:
+            g_same = SUMMARY[SAME]["pairs"] - BASE["pairs"]
+            st.caption(f"◆ The SBP plan costs {euro(s['spent'])} and adds {g_sbp:,} pairs over the "
+                       f"8 birds; the budget run with the same money adds {g_same:,} "
+                       f"({g_same / max(g_sbp, 1):.1f}× as many; dashed line). The SBP plan is not "
+                       "trying to maximise habitat: it spends its money where the zone targets "
+                       "require it, mostly for the godwit.")
+        else:
+            g5 = SUMMARY[5_000_000]["pairs"] - BASE["pairs"]
+            st.caption(f"◆ The SBP plan costs {euro(s['spent'])} and adds {g_sbp:,} pairs over the "
+                       f"8 birds, far below the curve (a €5M budget plan adds {g5:,}). It is not "
+                       "trying to maximise habitat: it spends its money where the zone targets "
+                       "require it, mostly for the godwit.")
 
 # ------------------------------------------------------------------------ species
 with tab_sp:
@@ -388,12 +460,73 @@ with tab_sp:
     labels = alt.Chart(sp).mark_text(align="left", dx=6, color="#52514e").encode(
         y=alt.Y("Species:N", sort=list(sp.Species)), x="With plan:Q",
         text=alt.Text("Change:Q", format="+.0%"))
-    st.markdown(f"**Suitable cells per species: today vs. {PLAN}**")
-    st.altair_chart((ch + labels).properties(height=420), width="stretch")
-    with st.expander("Table view"):
-        st.dataframe(sp.style.format({"Today": "{:,}", "With plan": "{:,}",
-                                      "Change": "{:+.1%}"}),
-                     hide_index=True, width="stretch")
+    # One chart at a time: the counts, or how the scores move in the treated cells.
+    sp_view = st.radio("Show", ["Suitable cells per species", "Scores in the treated cells"],
+                       horizontal=True, key="sp_view")
+    if sp_view.startswith("Suitable"):
+        st.markdown(f"**Suitable cells per species: today vs. {PLAN}**")
+        st.altair_chart((ch + labels).properties(height=420), width="stretch")
+        with st.expander("Table view"):
+            st.dataframe(sp.style.format({"Today": "{:,}", "With plan": "{:,}",
+                                          "Change": "{:+.1%}"}),
+                         hide_index=True, width="stretch")
+    else:
+        # Only treated cells: over all cells the two boxes would look the same, because
+        # most cells are left untouched. No whiskers: they span almost 0-1 for every bird
+        # and only add noise; the question is how much of each box ends up above 0.66.
+        st.markdown(f"**Habitat-suitability scores in the treated cells: today vs. {PLAN}**")
+        all_boxes = meta.get("hs_boxes") or {}
+        boxes = all_boxes.get(str(plan))
+        if not all_boxes:
+            st.info("This view needs VITO's habitat-suitability files in the data folder: "
+                    "add them and re-run `python prep.py`.")
+        elif not boxes:
+            st.info(f"No cells receive a measure in {PLAN}.")
+        else:
+            order = list(sp.Species)
+            bx = pd.DataFrame([{"Species": COMMON[s], "Situation": situ, **boxes[s][key]}
+                               for s in SPECIES
+                               for situ, key in (("Today", "before"), ("With plan", "after"))])
+            share = pd.DataFrame([{"Species": COMMON[s], "x": 1.03,
+                                   "txt": f"{boxes[s]['before']['above']:.0%} → "
+                                          f"{boxes[s]['after']['above']:.0%}"}
+                                  for s in SPECIES])
+            x_scale = alt.Scale(domain=[0, 1.2], nice=False)
+            x_axis = alt.Axis(values=[0, 0.2, 0.4, 0.6, 0.66, 0.8, 1.0], gridColor="#ecebe7",
+                              labelExpr="datum.value == 0.66 ? '0.66' : format(datum.value, '.1f')")
+            y_enc = alt.Y("Species:N", sort=order, title=None, axis=alt.Axis(labelLimit=220))
+            scale_c = alt.Scale(domain=["Today", "With plan"], range=[NEUTRAL, BLUE])
+            suitable = alt.Chart(pd.DataFrame({"a": [0.66], "b": [1.0]})).mark_rect(
+                color=BLUE, opacity=0.08).encode(
+                x=alt.X("a:Q", scale=x_scale, axis=x_axis, title="Habitat suitability (HS)"),
+                x2="b:Q")
+            base_b = alt.Chart(bx).encode(
+                y=y_enc, yOffset=alt.YOffset("Situation:N", sort=["Today", "With plan"]),
+                tooltip=["Species", "Situation",
+                         alt.Tooltip("median:Q", title="Median", format=".2f"),
+                         alt.Tooltip("q1:Q", title="25%", format=".2f"),
+                         alt.Tooltip("q3:Q", title="75%", format=".2f"),
+                         alt.Tooltip("above:Q", title="Suitable (≥ 0.66)", format=".0%"),
+                         alt.Tooltip("n:Q", title="Treated cells", format=",")])
+            box = base_b.mark_bar(height=10, cornerRadius=3).encode(
+                x=alt.X("q1:Q", scale=x_scale), x2="q3:Q",
+                color=alt.Color("Situation:N", scale=scale_c,
+                                legend=alt.Legend(orient="top", title=None)))
+            median = base_b.mark_tick(color="#fcfcfb", thickness=2, size=10).encode(
+                x=alt.X("median:Q", scale=x_scale))
+            right = alt.Chart(share).mark_text(align="left", color="#52514e", fontSize=12).encode(
+                y=y_enc, x=alt.X("x:Q", scale=x_scale), text="txt:N")
+            head = alt.Chart(pd.DataFrame({"x": [1.03], "t": ["suitable"]})).mark_text(
+                align="left", color="#52514e", fontSize=11, fontStyle="italic", dy=-8).encode(
+                x=alt.X("x:Q", scale=x_scale), y=alt.value(0), text="t:N")
+            st.altair_chart((suitable + box + median + right + head).properties(height=380),
+                            width="stretch")
+            n_tr = boxes[SPECIES[0]]["before"]["n"]
+            st.caption(f"Only the {n_tr:,} cells that receive a measure in {PLAN}. Each box "
+                       "holds the middle half of these cells, the white tick is the median. "
+                       "The shaded area is suitable habitat (HS ≥ 0.66): the optimiser only "
+                       "counts cells that end up there. On the right: the share of these cells "
+                       "that is suitable, today → with the plan.")
 
 # --------------------------------------------------------------------- treatments
 with tab_tr:
@@ -428,7 +561,62 @@ with tab_tr:
     st.dataframe(rates[["Measure", "Subsidy rate"]], hide_index=True)
 
 # ------------------------------------------------------------------ SBP & checks
+def same_money_table(targets_tbl, achieved):
+    """Same money, two plans: the SBP plan next to the budget run with its cost."""
+    s, b = SUMMARY[-1], SUMMARY[SAME]
+    zone_cells = int(((cells.zone_godwit > 0) | (cells.zone_turtledove > 0)
+                      | (cells.zone_arable > 0)).sum())
+    met_s = sum(bool(r["Target_Met"]) for r in s["target_results"])
+    met_b = int((np.array(achieved(state_for(SAME))) >= targets_tbl.Required.to_numpy()).sum())
+
+    def gain(r):
+        g = r["pairs"] - BASE["pairs"]
+        return f"{r['pairs']:,} ({g:+,} · {g / BASE['pairs']:+.1%})"
+
+    def losers(r):
+        lost = [(sp, r["per_species"][sp] - BASE["per_species"][sp]) for sp in SPECIES]
+        lost = [f"{SHORT[sp]} {v:,}" for sp, v in lost if v < 0]
+        return ", ".join(lost) if lost else "none"
+
+    col_s, col_b = "SBP plan", f"Budget plan, same money ({euro(SAME)})"
+    rows = [
+        ("Money spent (subsidies)", f"€{s['spent']:,.0f}", f"€{b['spent']:,.0f}"),
+        ("Where it may be spent", f"{zone_cells:,} cells in the SBP focus zones",
+         f"all {meta['n_cells']:,} farmland cells in Flanders"),
+        ("What it aims for", "every zone target (4 birds), at the lowest cost",
+         "the most suitable cell × bird pairs (8 birds)"),
+        ("Cells receiving a measure", f"{s['cells_treated']:,}", f"{b['cells_treated']:,}"),
+        ("Suitable cell × bird pairs (vs. today)", gain(s), gain(b)),
+        ("SBP zone targets met", f"{met_s} of {len(targets_tbl)}", f"{met_b} of {len(targets_tbl)}"),
+        ("Birds that lose suitable cells", losers(s), losers(b)),
+    ]
+    st.markdown("**Same money, two plans**")
+    st.caption(f"The budget run below got exactly the money the SBP plan costs "
+               f"(€{s['spent']:,.0f}, admin fees not counted), but may spend it anywhere and "
+               "for all 8 birds. The difference shows what the SBP's zone targets cost in "
+               "habitat elsewhere, and what the budget plan gives up in the zones.")
+    st.dataframe(pd.DataFrame(rows, columns=["", col_s, col_b]), hide_index=True,
+                 width="stretch")
+    sp_rows = []
+    for sp in SPECIES:
+        t, a, c = (BASE["per_species"][sp], s["per_species"][sp], b["per_species"][sp])
+        sp_rows.append({"Bird": COMMON[sp], "Today": f"{t:,}",
+                        col_s: f"{a:,} ({a / t - 1:+.0%})", col_b: f"{c:,} ({c / t - 1:+.0%})"})
+    st.markdown("**Suitable cells per bird, same money**")
+    st.dataframe(pd.DataFrame(sp_rows), hide_index=True, width="stretch")
+
+
 with tab_sbp:
+    top = st.container()      # filled below, once the zone targets are counted
+    if is_sbp:
+        c1, _ = st.columns([2.2, 2.8])
+        cmp_budget = budget_slider(c1, "Also compare with the budget plan of" if SAME
+                                   else "Compare the SBP plan with the budget plan of",
+                                   "budget_cmp")
+        how = "Use the slider above to compare with another budget plan."
+    else:
+        cmp_budget = budget
+        how = "Use the Budget slider at the top to compare with another budget."
     gb, tb = 1 << SPECIES.index("Limosa_limosa"), 1 << SPECIES.index("Streptopelia_turtur")
     sk, yh = 1 << SPECIES.index("Alauda_arvensis"), 1 << SPECIES.index("Emberiza_citrinella")
 
@@ -464,21 +652,28 @@ with tab_sbp:
         sbp_col = f"SBP plan ({euro(SUMMARY[-1]['spent'])})"
         tbl[sbp_col] = achieved(state_for(-1))
         cols.append(sbp_col)
-    bud_col = f"{euro(budget)} budget plan"
-    tbl[bud_col] = achieved(state_for(budget))
+    if SAME and SAME != cmp_budget:
+        same_col = f"{euro(SAME)} budget plan (same money)"
+        tbl[same_col] = achieved(state_for(SAME))
+        cols.append(same_col)
+    bud_col = f"{euro(cmp_budget)} budget plan" + (" (same money)" if cmp_budget == SAME else "")
+    tbl[bud_col] = achieved(state_for(cmp_budget))
     cols.append(bud_col)
     show = tbl[["Programme", "Zone"] + cols].copy()
     for c in cols[2:]:
         show[c] = [f"{'✅' if v >= r else '❌'} {v:,}" for v, r in zip(tbl[c], tbl.Required)]
 
     met = int((tbl[bud_col] >= tbl.Required).sum())
-    st.markdown(f"**SBP zone targets: the SBP plan vs. the {euro(budget)} budget plan**")
+    if SAME:
+        with top:
+            same_money_table(tbl, achieved)
+    st.markdown(f"**SBP zone targets: the SBP plan vs. the {euro(cmp_budget)} budget plan**")
     st.caption("Targets from VITO's SBP settings, confirmed in the VITO Q&A: godwit and "
                "turtle dove = today's suitable cells × multiplier; arable birds = 8.5% of zone "
                "cells suitable for both species. ✅ target met · ❌ short. The SBP plan is "
                "built to reach these targets; the budget plans are not. "
-               "**Use the Budget slider at the top to compare with another budget.**")
-    st.markdown(f"The {euro(budget)} budget plan meets **{met} of {len(tbl)}** targets.")
+               f"**{how}**")
+    st.markdown(f"The {euro(cmp_budget)} budget plan meets **{met} of {len(tbl)}** targets.")
     st.dataframe(show.style.format({"Today": "{:,}", "Required": "{:,}"}),
                  hide_index=True, width="stretch", height=36 * (len(show) + 1) + 4)
     if HAS_SBP:
@@ -489,24 +684,126 @@ with tab_sbp:
             f"cells. Every target is met except "
             + ", ".join(f"godwit zone {r['Zone']} (short by {r['Shortage_Cells']} cells)"
                         for r in short)
-            + ". Those two cannot be reached even with the best treatment in every cell, so "
-              "the model was relaxed for them only: first minimise their shortage, then the "
-              "cost. (Sulaiman's results; checked against VITO's zone data.)", icon="🎯")
+            + ". With this data and one measure per cell, those two cannot be reached even "
+              "with the best treatment in every cell, so the model was relaxed for them only: "
+              "first minimise their shortage, then the cost. VITO reports reaching all SBP "
+              "targets for about €10M, so how VITO reached these two zones is still being "
+              "clarified. (Results checked against VITO's zone data.)", icon="🎯")
 
     n_hr = cur["hedge_removal_in_turtledove_zone"]
     if n_hr:
         st.warning(
-            f"**Duble check:** {PLAN} "
+            f"**Double check:** {PLAN} "
             f"removes hedges in **{n_hr:,} cells** inside the turtle-dove SBP focus area. "
             "VITO's D5.2 scenario description says hedgerows cannot be removed there. "
             "To discuss: add this as a constraint (set those options to 0 in `ub`).",
             icon="⚠️")
     if is_sbp:
-        lost = {sp: cur["per_species"][sp] - BASE["per_species"][sp] for sp in SPECIES}
-        losers = {sp: v for sp, v in lost.items() if v < 0}
-        if losers:
-            st.warning(
-                "**Double check habitat lost:** the SBP model has no 'no deterioration' rule, "
-                "so some species lose suitable cells: "
-                + ", ".join(f"{COMMON[sp]} {v:,}" for sp, v in losers.items())
-                + ". The budget model forbids more than 5% deterioration.", icon="⚠️")
+        det = cur.get("deterioration")
+        if det:
+            # VITO's confirmed rule (budget scenario): a cell suitable today may lose at most
+            # 5% of its score (relative); falling below 0.66 within that is allowed.
+            over = {sp: det["over5_lost"][sp] + det["over5_kept"][sp] for sp in SPECIES}
+            n_lost = sum(det["over5_lost"].values())
+            n_kept = sum(det["over5_kept"].values())
+            n_ok = sum(det["within5_lost"].values())
+            if n_lost + n_kept:
+                st.warning(
+                    "**Double check deterioration:** VITO confirmed that a cell suitable today "
+                    "may lose at most **5% of its score (relative)**, and may fall below 0.66 "
+                    f"within that. The SBP plan breaks this in **{n_lost + n_kept:,} "
+                    f"cell × species pairs** ({n_lost:,} fall below 0.66, {n_kept:,} stay "
+                    "suitable but drop more than 5%): "
+                    + ", ".join(f"{COMMON[sp]} {v:,}" for sp, v in
+                                sorted(over.items(), key=lambda kv: -kv[1]) if v)
+                    + f". Another {n_ok:,} fall below 0.66 within the 5% rule, which is "
+                    "allowed. The budget plans respect this rule. VITO's SBP settings set no "
+                    "deterioration limit, so whether it applies to the SBP scenario is still "
+                    "to confirm with VITO.", icon="⚠️")
+        else:  # older data without continuous scores: fall back to the simple count
+            lost = {sp: cur["per_species"][sp] - BASE["per_species"][sp] for sp in SPECIES}
+            losers = {sp: v for sp, v in lost.items() if v < 0}
+            if losers:
+                st.warning(
+                    "**Double check habitat lost:** the SBP model has no 'no deterioration' "
+                    "rule, so some species lose suitable cells: "
+                    + ", ".join(f"{COMMON[sp]} {v:,}" for sp, v in losers.items())
+                    + ". The budget model allows at most a 5% drop (relative, confirmed by "
+                    "VITO). Re-run `python prep.py` with VITO's HS files for the full check.",
+                    icon="⚠️")
+
+# ----------------------------------------------------------------- data & checks
+def _check_label(b):
+    """Plan label as prep.py writes it at the start of a check name (e.g. '€10M')."""
+    return SUMMARY[b].get("label") or (f"€{b / 1e6:g}M" if b >= 1e6 else f"€{b / 1e3:g}K")
+
+
+with tab_data:
+    st.markdown("**Can we trust these numbers?**")
+    st.caption("`prep.py` checks that the result files agree with each other and with VITO's "
+               "tables before anything is shown. ❌ FAIL = two files disagree, so a number on "
+               "screen may be wrong: fix the files, not the dashboard. ⚠️ WARN = allowed, but "
+               "worth discussing. ℹ️ INFO = for the record.")
+    if CHECKS.empty:
+        st.info("No check results in this data: re-run `python prep.py`.")
+    else:
+        n_pass = int((CHECKS.status == "PASS").sum())
+        d1, d2, d3, d4 = st.columns(4)
+        d1.metric("Checks passed", f"{n_pass} of {len(CHECKS)}")
+        d2.metric("Failed", N_FAIL)
+        d3.metric("Warnings", N_WARN)
+        d4.metric("Data prepared", meta.get("prepared_at", "–"),
+                  meta.get("raw_folder", ""), delta_color="off", delta_arrow="off")
+        t1, t2 = st.columns(2)
+        # fixed label: a label that changes with the plan would reset the toggle
+        only_plan = t1.toggle(
+            "Only the selected plan", value=False,
+            help="Shows the checks of the plan chosen above (Budget slider, or the SBP "
+                 "scenario), plus the general checks that apply to every plan.")
+        show_all = t2.toggle("Show passed checks too", value=False)
+        st.caption("This list covers all result files, every budget and every species. Switch "
+                   f"on 'Only the selected plan' to focus on {PLAN}. To see where one bird "
+                   "gains or loses habitat, use the Map tab ('Habitat gained or lost').")
+        chk = CHECKS if show_all else CHECKS[CHECKS.status != "PASS"]
+        if only_plan:
+            name = chk.check
+            per_plan = name.str.startswith("€") | name.str.startswith("SBP")
+            mine = name.str.startswith("SBP") if is_sbp else name.str.startswith(
+                _check_label(budget) + ":")
+            chk = chk[~per_plan | mine]
+        chk = chk.assign(order=chk.status.map({"FAIL": 0, "WARN": 1, "INFO": 2, "PASS": 3}))
+        chk = chk.sort_values("order", kind="stable")
+        if chk.empty:
+            st.success(f"No open issues for {PLAN}." if only_plan
+                       else f"All {len(CHECKS)} checks passed.")
+        else:
+            icon = {"FAIL": "❌ FAIL", "WARN": "⚠️ WARN", "INFO": "ℹ️ INFO", "PASS": "✅ PASS"}
+            # st.table wraps long details (st.dataframe would cut them off)
+            st.table(chk.assign(status=chk.status.map(icon))[["status", "check", "detail"]]
+                     .rename(columns=str.capitalize).set_index("Status"))
+
+    st.markdown("**Results per plan**")
+    plans = [b for b in sorted(SUMMARY) if b > 0] + ([-1] if HAS_SBP else [])
+    runs = []
+    for b in plans:
+        r = SUMMARY[b]
+        runs.append({
+            "Plan": "SBP plan" if b == -1 else f"{euro(b)} budget"
+                    + (" (same money as SBP)" if b == SAME else ""),
+            "Spent": f"€{r['spent']:,.0f}",
+            "Budget used": f"{r['spent'] / b:.0%}" if b > 0 else "–",
+            "Cells treated": f"{r['cells_treated']:,}",
+            "Suitable pairs": f"{r['pairs']:,}",
+        })
+    st.dataframe(pd.DataFrame(runs), hide_index=True, width="stretch")
+
+    st.markdown("**Input files and their fingerprints**")
+    files = pd.DataFrame(meta.get("files", []), columns=["file", "size_mb", "md5"])
+    if not files.empty:
+        files["md5"] = files.md5.str[:12]
+        st.dataframe(files.rename(columns={"file": "File", "size_mb": "Size (MB)",
+                                           "md5": "Fingerprint (MD5, first 12)"}),
+                     hide_index=True, width="stretch")
+    st.caption("A fingerprint changes if even one byte of the file changes. If two of us see "
+               "different numbers, compare this table first: a different fingerprint means a "
+               "different input file, for example an older download from the Drive.")
