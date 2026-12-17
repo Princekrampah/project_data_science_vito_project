@@ -1,0 +1,353 @@
+{
+ "species": [
+  "Alauda_arvensis",
+  "Anthus_pratensis",
+  "Emberiza_citrinella",
+  "Limosa_limosa",
+  "Passer_montanus",
+  "Streptopelia_turtur",
+  "Sturnus_vulgaris",
+  "Vanellus_vanellus"
+ ],
+ "common_names": {
+  "Alauda_arvensis": "Eurasian skylark",
+  "Anthus_pratensis": "Meadow pipit",
+  "Emberiza_citrinella": "Yellowhammer",
+  "Limosa_limosa": "Black-tailed godwit",
+  "Passer_montanus": "Tree sparrow",
+  "Streptopelia_turtur": "European turtle dove",
+  "Sturnus_vulgaris": "Common starling",
+  "Vanellus_vanellus": "Northern lapwing"
+ },
+ "treatments": [
+  "no_treatment",
+  "Fauna_grassland_3",
+  "hedge_removal",
+  "Fauna_edge",
+  "Fauna_food_crop_crop_rotation",
+  "Fauna_arable_land",
+  "Hedge",
+  "Farm_pond"
+ ],
+ "budgets": [
+  {
+   "budget": 0,
+   "spent": 0.0,
+   "pairs": 163748,
+   "cells_treated": 0,
+   "per_species": {
+    "Alauda_arvensis": 24931,
+    "Anthus_pratensis": 13158,
+    "Emberiza_citrinella": 29427,
+    "Limosa_limosa": 12864,
+    "Passer_montanus": 20986,
+    "Streptopelia_turtur": 11824,
+    "Sturnus_vulgaris": 22038,
+    "Vanellus_vanellus": 28520
+   },
+   "per_treatment": {
+    "no_treatment": 275918,
+    "Fauna_grassland_3": 0,
+    "hedge_removal": 0,
+    "Fauna_edge": 0,
+    "Fauna_food_crop_crop_rotation": 0,
+    "Fauna_arable_land": 0,
+    "Hedge": 0,
+    "Farm_pond": 0
+   },
+   "hedge_removal_in_turtledove_zone": 0
+  },
+  {
+   "budget": 100000,
+   "spent": 99971.22373408599,
+   "pairs": 168568,
+   "cells_treated": 3975,
+   "per_species": {
+    "Alauda_arvensis": 25503,
+    "Anthus_pratensis": 13549,
+    "Emberiza_citrinella": 30189,
+    "Limosa_limosa": 12917,
+    "Passer_montanus": 21012,
+    "Streptopelia_turtur": 12685,
+    "Sturnus_vulgaris": 23147,
+    "Vanellus_vanellus": 29566
+   },
+   "per_treatment": {
+    "no_treatment": 271943,
+    "Fauna_grassland_3": 3441,
+    "hedge_removal": 489,
+    "Fauna_edge": 21,
+    "Fauna_food_crop_crop_rotation": 21,
+    "Fauna_arable_land": 2,
+    "Hedge": 1,
+    "Farm_pond": 0
+   },
+   "hedge_removal_in_turtledove_zone": 65
+  },
+  {
+   "budget": 1000000,
+   "spent": 999934.9240014971,
+   "pairs": 182720,
+   "cells_treated": 13440,
+   "per_species": {
+    "Alauda_arvensis": 27250,
+    "Anthus_pratensis": 15022,
+    "Emberiza_citrinella": 31647,
+    "Limosa_limosa": 13157,
+    "Passer_montanus": 21035,
+    "Streptopelia_turtur": 16195,
+    "Sturnus_vulgaris": 26112,
+    "Vanellus_vanellus": 32302
+   },
+   "per_treatment": {
+    "no_treatment": 262478,
+    "Fauna_grassland_3": 11469,
+    "hedge_removal": 1841,
+    "Fauna_edge": 78,
+    "Fauna_food_crop_crop_rotation": 47,
+    "Fauna_arable_land": 4,
+    "Hedge": 1,
+    "Farm_pond": 0
+   },
+   "hedge_removal_in_turtledove_zone": 243
+  },
+  {
+   "budget": 5000000,
+   "spent": 4999470.054552508,
+   "pairs": 214815,
+   "cells_treated": 31015,
+   "per_species": {
+    "Alauda_arvensis": 30657,
+    "Anthus_pratensis": 18638,
+    "Emberiza_citrinella": 34204,
+    "Limosa_limosa": 13919,
+    "Passer_montanus": 21109,
+    "Streptopelia_turtur": 25525,
+    "Sturnus_vulgaris": 32356,
+    "Vanellus_vanellus": 38407
+   },
+   "per_treatment": {
+    "no_treatment": 244903,
+    "Fauna_grassland_3": 26708,
+    "hedge_removal": 3771,
+    "Fauna_edge": 429,
+    "Fauna_food_crop_crop_rotation": 93,
+    "Fauna_arable_land": 12,
+    "Hedge": 2,
+    "Farm_pond": 0
+   },
+   "hedge_removal_in_turtledove_zone": 516
+  },
+  {
+   "budget": 10000000,
+   "spent": 9999778.612674149,
+   "pairs": 242558,
+   "cells_treated": 44635,
+   "per_species": {
+    "Alauda_arvensis": 33086,
+    "Anthus_pratensis": 21924,
+    "Emberiza_citrinella": 36267,
+    "Limosa_limosa": 14738,
+    "Passer_montanus": 21170,
+    "Streptopelia_turtur": 34029,
+    "Sturnus_vulgaris": 37517,
+    "Vanellus_vanellus": 43827
+   },
+   "per_treatment": {
+    "no_treatment": 231283,
+    "Fauna_grassland_3": 38896,
+    "hedge_removal": 4769,
+    "Fauna_edge": 814,
+    "Fauna_food_crop_crop_rotation": 135,
+    "Fauna_arable_land": 19,
+    "Hedge": 2,
+    "Farm_pond": 0
+   },
+   "hedge_removal_in_turtledove_zone": 663
+  },
+  {
+   "budget": 25000000,
+   "spent": 24998715.43213904,
+   "pairs": 303782,
+   "cells_treated": 72295,
+   "per_species": {
+    "Alauda_arvensis": 37709,
+    "Anthus_pratensis": 29355,
+    "Emberiza_citrinella": 40203,
+    "Limosa_limosa": 16788,
+    "Passer_montanus": 21506,
+    "Streptopelia_turtur": 53331,
+    "Sturnus_vulgaris": 49433,
+    "Vanellus_vanellus": 55457
+   },
+   "per_treatment": {
+    "no_treatment": 203623,
+    "Fauna_grassland_3": 63954,
+    "hedge_removal": 6355,
+    "Fauna_edge": 1732,
+    "Fauna_food_crop_crop_rotation": 211,
+    "Fauna_arable_land": 38,
+    "Hedge": 5,
+    "Farm_pond": 0
+   },
+   "hedge_removal_in_turtledove_zone": 875
+  },
+  {
+   "budget": 50000000,
+   "spent": 49999782.31095207,
+   "pairs": 378572,
+   "cells_treated": 105782,
+   "per_species": {
+    "Alauda_arvensis": 42452,
+    "Anthus_pratensis": 38225,
+    "Emberiza_citrinella": 44318,
+    "Limosa_limosa": 19198,
+    "Passer_montanus": 22000,
+    "Streptopelia_turtur": 78292,
+    "Sturnus_vulgaris": 64781,
+    "Vanellus_vanellus": 69306
+   },
+   "per_treatment": {
+    "no_treatment": 170136,
+    "Fauna_grassland_3": 94402,
+    "hedge_removal": 7680,
+    "Fauna_edge": 3281,
+    "Fauna_food_crop_crop_rotation": 332,
+    "Fauna_arable_land": 71,
+    "Hedge": 16,
+    "Farm_pond": 0
+   },
+   "hedge_removal_in_turtledove_zone": 1100
+  },
+  {
+   "budget": 100000000,
+   "spent": 99999510.23401672,
+   "pairs": 473534,
+   "cells_treated": 154255,
+   "per_species": {
+    "Alauda_arvensis": 48899,
+    "Anthus_pratensis": 47514,
+    "Emberiza_citrinella": 49623,
+    "Limosa_limosa": 21318,
+    "Passer_montanus": 22532,
+    "Streptopelia_turtur": 116409,
+    "Sturnus_vulgaris": 82662,
+    "Vanellus_vanellus": 84577
+   },
+   "per_treatment": {
+    "no_treatment": 121663,
+    "Fauna_grassland_3": 141033,
+    "hedge_removal": 9718,
+    "Fauna_edge": 2435,
+    "Fauna_food_crop_crop_rotation": 797,
+    "Fauna_arable_land": 170,
+    "Hedge": 101,
+    "Farm_pond": 1
+   },
+   "hedge_removal_in_turtledove_zone": 1417
+  }
+ ],
+ "sbp_targets": {
+  "godwit": [
+   {
+    "Zone": 1,
+    "area_increase": 1.3
+   },
+   {
+    "Zone": 2,
+    "area_increase": 1.6
+   },
+   {
+    "Zone": 3,
+    "area_increase": 1.4
+   },
+   {
+    "Zone": 4,
+    "area_increase": 4.0
+   },
+   {
+    "Zone": 5,
+    "area_increase": 1.3
+   },
+   {
+    "Zone": 6,
+    "area_increase": 2.5
+   },
+   {
+    "Zone": 7,
+    "area_increase": 1.7
+   },
+   {
+    "Zone": 8,
+    "area_increase": 1.9
+   },
+   {
+    "Zone": 9,
+    "area_increase": 4.7
+   }
+  ],
+  "turtledove": [
+   {
+    "Zone": 23,
+    "area_increase": 1.5
+   }
+  ],
+  "arable": [
+   {
+    "Zone": 22,
+    "prop_suitable": 0.085
+   }
+  ]
+ },
+ "rates": [
+  {
+   "id": "5.5.0",
+   "SourceTreatment_Type": "no_treatment",
+   "COST_Subsidy": 0.0,
+   "COST_measure": "area"
+  },
+  {
+   "id": "5.5.2",
+   "SourceTreatment_Type": "Fauna_arable_land",
+   "COST_Subsidy": 2248.0,
+   "COST_measure": "area"
+  },
+  {
+   "id": "5.5.5",
+   "SourceTreatment_Type": "Fauna_edge",
+   "COST_Subsidy": 2444.0,
+   "COST_measure": "area"
+  },
+  {
+   "id": "5.5.9",
+   "SourceTreatment_Type": "Fauna_grassland_3",
+   "COST_Subsidy": 599.0,
+   "COST_measure": "area"
+  },
+  {
+   "id": "5.5.12",
+   "SourceTreatment_Type": "Fauna_food_crop_crop_rotation",
+   "COST_Subsidy": 2053.0,
+   "COST_measure": "area"
+  },
+  {
+   "id": "5.5.31",
+   "SourceTreatment_Type": "Hedge",
+   "COST_Subsidy": 8.19,
+   "COST_measure": "length"
+  },
+  {
+   "id": "5.5.38",
+   "SourceTreatment_Type": "Farm_pond",
+   "COST_Subsidy": 269200.0,
+   "COST_measure": "area"
+  },
+  {
+   "id": "5.5.45",
+   "SourceTreatment_Type": "hedge_removal",
+   "COST_Subsidy": 2725.0,
+   "COST_measure": "area"
+  }
+ ],
+ "n_cells": 275918
+}
